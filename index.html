@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Job Portal</title>
+
+    <style>
+body {
+    background-color: #121212;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    padding: 20px;
+}
+
+h2, h3 {
+    color: #2f9781c2;
+}
+
+input, select {
+    padding: 8px;
+    margin: 5px 0;
+    border: none;
+    border-radius: 5px;
+    width: 200px;
+}
+
+input {
+    background-color: #1e1e1e;
+    color: white;
+}
+
+select {
+    background-color: #1e1e1e;
+    color: white;
+}
+
+button {
+    padding: 8px 15px;
+    margin-top: 5px;
+    border: none;
+    border-radius: 5px;
+    background-color: #71947a;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #71947a;
+}
+
+hr {
+    border: 1px solid #333;
+}
+
+ul {
+    list-style: none;
+    padding: 0;
+}
+
+li {
+    background-color: #1e1e1e;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 8px;
+}
+
+#status {
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+</style>
+
+</head>
+<body>
+
+<h2>Job Portal</h2>
+
+<p id="status" style="color:rgb(144, 144, 209);"></p>
+
+<h3>Register</h3>
+<input id="reg_username" placeholder="Username">
+<input id="reg_password" placeholder="Password">
+<select id="reg_role">
+    <option value="recruiter">Recruiter</option>
+    <option value="seeker">Seeker</option>
+</select>
+<button onclick="register()">Register</button>
+
+<hr>
+
+<h3>Login</h3>
+<input id="login_username" placeholder="Username">
+<input id="login_password" placeholder="Password">
+<button onclick="login()">Login</button>
+
+<p id="token"></p>
+
+<hr>
+
+<h3>Post Job (Recruiter)</h3>
+<input id="title" placeholder="Job Title">
+<input id="company" placeholder="Company">
+<input id="desc" placeholder="Description">
+<button onclick="postJob()">Post Job</button>
+
+<hr>
+
+<h3>All Jobs</h3>
+<button onclick="getJobs()">Load Jobs</button>
+<ul id="jobs"></ul>
+
+<hr>
+
+<h3>Apply Job</h3>
+<input id="job_id" placeholder="Job ID">
+<button onclick="applyJob()">Apply</button>
+
+<hr>
+
+<h3>My Applications</h3>
+<button onclick="myApplications()">View</button>
+<ul id="apps"></ul>
+
+<script>
+let token = "";
+
+function showStatus(msg) {
+    document.getElementById("status").innerText = msg;
+}
+
+
+function register() {
+    fetch("http://127.0.0.1:5000/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            username: document.getElementById("reg_username").value,
+            password: document.getElementById("reg_password").value,
+            role: document.getElementById("reg_role").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.msg);
+        showStatus("Register success");
+    })
+    .catch(() => showStatus("Register failed try again"));
+}
+
+function login() {
+    fetch("http://127.0.0.1:5000/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            username: document.getElementById("login_username").value,
+            password: document.getElementById("login_password").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.access_token) {
+            token = data.access_token;
+            document.getElementById("token").innerText = "Logged in ";
+            showStatus("Login success");
+        } else {
+            showStatus("Login failed ");
+        }
+    })
+    .catch(() => showStatus("Login error "));
+}
+
+function postJob() {
+    fetch("http://127.0.0.1:5000/jobs", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            title: document.getElementById("title").value,
+            description: document.getElementById("desc").value,
+            company: document.getElementById("company").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.msg);
+        showStatus("Job posted");
+    })
+    .catch(() => showStatus("Post failed ❌"));
+}
+
+
+        function getJobs() {
+
+    fetch("http://127.0.0.1:5000/jobs")
+    .then(res => res.json())
+    .then(data => {
+        let list = document.getElementById("jobs");
+        list.innerHTML = "";
+
+        data.forEach(job => {
+            let li = document.createElement("li");
+
+            li.innerHTML = `
+                <b>${job.title}</b> - ${job.company} <br>
+                ${job.description} <br>
+                Applications: ${job.applications}  <br>
+                Job ID: ${job.id}
+                <hr>
+            `;
+
+            list.appendChild(li);
+        });
+    })
+    .catch(() => showStatus("Error fetching jobs "));
+}
+
+function applyJob() {
+    let jobId = document.getElementById("job_id").value;
+
+    fetch("http://127.0.0.1:5000/apply/" + jobId, {
+        method: "POST",
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.msg);
+        showStatus("Applied");
+    })
+    .catch(() => showStatus("Apply failed "));
+}
+
+function myApplications() {
+
+    fetch("http://127.0.0.1:5000/my-applications", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        let list = document.getElementById("apps");
+        list.innerHTML = "";
+
+        if (!data || data.length === 0) {
+            list.innerHTML = "<li>No applications found </li>";
+            return;
+        }
+
+        data.forEach(app => {
+            let li = document.createElement("li");
+
+            li.innerHTML = `
+                <b>${app.job_title}</b><br>
+                Company: ${app.company}
+                <hr>
+            `;
+
+            list.appendChild(li);
+        });
+
+        showStatus("Applications loaded ");
+    })
+    .catch(err => {
+        console.error(err);
+        showStatus("Error loading applications ");
+    });
+}
+          
+      
+</script>
+
+</body>
+</html>
